@@ -1,0 +1,43 @@
+services:
+  web:
+    build: .
+    image: tg-helper:local
+    restart: unless-stopped
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000'
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 中设置管理密码}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?请在 .env 中设置加密密钥}
+      DATA_DIR: /app/data
+    volumes:
+      - telegram-data:/app/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    init: false
+  worker:
+    build: .
+    image: tg-helper:local
+    command: ['node', '--import', 'tsx', 'src/worker/index.ts']
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请在 .env 中设置管理密码}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?请在 .env 中设置加密密钥}
+      DATA_DIR: /app/data
+    volumes:
+      - telegram-data:/app/data
+    healthcheck:
+      test: ['CMD', 'node', '--import', 'tsx', 'scripts/healthcheck.ts']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+volumes:
+  telegram-data:
